@@ -31,6 +31,7 @@ Issues = "https://github.com/Rival5555/agentfuse/issues"
 [project.optional-dependencies]
 fastapi = ["fastapi>=0.110", "starlette>=0.37"]
 langgraph = ["langchain-core>=0.3"]
+examples = ["langchain-openai>=0.2", "langgraph>=0.2"]
 
 [dependency-groups]
 dev = [
