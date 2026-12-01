@@ -1,0 +1,49 @@
+# Manual setup required before pushing your first release tag:
+#
+# 1. On https://pypi.org/manage/account/publishing/ (under "Add a new pending publisher",
+#    or under Project -> Publishing if "agentfuse" already exists on PyPI), register a
+#    GitHub Actions Trusted Publisher with:
+#      - PyPI Project Name: agentfuse
+#      - Owner:             Rival5555
+#      - Repository name:   agentfuse
+#      - Workflow name:     release.yml
+#      - Environment name:  pypi
+# 2. On GitHub, go to Repository -> Settings -> Environments and create the "pypi"
+#    environment (optionally adding required reviewers or tag protection rules).
+# 3. Bump version in pyproject.toml + src/agentfuse/__init__.py + CHANGELOG.md, commit,
+#    then push a matching tag (e.g., `git tag v0.1.0 && git push origin v0.1.0`).
+
+name: Release to PyPI
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and publish to PyPI
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/agentfuse
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: uv build
+
+      - name: Publish distributions to PyPI via Trusted Publishing
+        uses: pypa/gh-action-pypi-publish@release/v1
