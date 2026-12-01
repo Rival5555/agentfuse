@@ -216,3 +216,25 @@ def test_stategraph_completes_normally_under_budget() -> None:
     # Two LLM invocations inside "agent": 2 * (250 + 50) = 600 tokens, $0.50 total.
     assert breaker.node_tokens == {"agent": 600}
     assert breaker.cost_usd == pytest.approx(0.5)
+
+
+def test_dated_response_model_prefers_priced_configured_model() -> None:
+    breaker = Breaker(max_cost_usd=5.0)
+    handler = AgentFuseCallbackHandler(breaker)
+    run_id = uuid4()
+
+    handler.on_chat_model_start(
+        {"name": "ChatOpenAI", "kwargs": {"model_name": "gpt-4o-mini"}},
+        [[HumanMessage(content="ping")]],
+        run_id=run_id,
+        metadata={"langgraph_node": "summarizer", "ls_model_name": "gpt-4o-mini"},
+    )
+    msg = AIMessage(
+        content="pong",
+        usage_metadata={"input_tokens": 100_000, "output_tokens": 0, "total_tokens": 100_000},
+        response_metadata={"model_name": "gpt-4o-mini-2024-07-18"},
+    )
+    handler.on_llm_end(LLMResult(generations=[[ChatGeneration(message=msg)]]), run_id=run_id)
+
+    assert breaker.node_tokens == {"summarizer": 100_000}
+    assert breaker.cost_usd == pytest.approx(0.015)

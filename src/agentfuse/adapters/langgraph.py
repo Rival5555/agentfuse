@@ -7,7 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from agentfuse.core.breaker import Breaker
-from agentfuse.core.pricing import Usage
+from agentfuse.core.pricing import PriceTable, Usage
 
 try:
     from langchain_core.callbacks import BaseCallbackHandler
@@ -50,6 +50,18 @@ def _extract_start_model(
             return name
 
     return None
+
+
+def _select_model(
+    start_model: str | None,
+    response_model: str | None,
+    prices: PriceTable,
+) -> str:
+    if start_model is not None and start_model in prices:
+        return start_model
+    if response_model is not None and response_model in prices:
+        return response_model
+    return response_model or start_model or "unknown"
 
 
 def _extract_llm_result_usage(response: LLMResult) -> tuple[int, int, str | None]:
@@ -147,7 +159,7 @@ class AgentFuseCallbackHandler(BaseCallbackHandler):
         node = self._run_nodes.pop(run_id, "unknown")
         start_model = self._run_models.pop(run_id, None)
         input_tokens, output_tokens, response_model = _extract_llm_result_usage(response)
-        model = response_model or start_model or "unknown"
+        model = _select_model(start_model, response_model, self.breaker.prices)
         self.breaker.record_usage(
             Usage(
                 node=node,

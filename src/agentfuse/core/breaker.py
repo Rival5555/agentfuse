@@ -12,7 +12,7 @@ from enum import Enum
 from typing import Any, NoReturn
 
 from agentfuse.core.loops import LoopDetector, signature
-from agentfuse.core.pricing import PriceTable, Usage, cost_usd
+from agentfuse.core.pricing import PRICES, PriceTable, Usage, cost_usd
 
 logger = logging.getLogger("agentfuse")
 
@@ -83,6 +83,11 @@ class Breaker:
         self._clock = clock
         self._opened_at: float | None = None
         self._lock = threading.RLock()
+
+    @property
+    def prices(self) -> PriceTable:
+        """Return the active ``PriceTable`` used by this breaker."""
+        return PRICES if self._prices is None else self._prices
 
     def before_call(self) -> None:
         """Check whether a call is allowed to proceed.
