@@ -1,8 +1,13 @@
 # agentfuse
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Rival5555/agentfuse/ci.yml?branch=main&label=CI)](https://github.com/Rival5555/agentfuse/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/agentfuse)](https://pypi.org/project/agentfuse/)
+[![Python versions](https://img.shields.io/pypi/pyversions/agentfuse)](https://pypi.org/project/agentfuse/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 > A fuse for your agents. It trips when they loop or overspend, so you don't wake up to a surprise API bill.
 
-`agentfuse` is a lightweight, framework-agnostic circuit breaker and token budget guard for LLM agents. It tracks per-run spend and per-node token usage, detects repetitive tool-call loops, downgrades to a cheaper fallback model on a soft threshold, and trips with an optional webhook alert on hard limits.
+`agentfuse` is a lightweight, thread-safe, framework-agnostic circuit breaker and token budget guard for LLM agents. It tracks per-run spend and per-node token usage, detects repetitive tool-call loops, downgrades to a cheaper fallback model on a soft threshold, and trips with an optional webhook alert on hard limits.
 
 ## Installation
 
@@ -20,6 +25,8 @@ uv add "agentfuse[langgraph]"
 ### Decorators (`@guard` and `@guard_tool`)
 
 ```python
+from typing import Any
+
 from agentfuse import (
     Breaker,
     CircuitOpen,
@@ -31,13 +38,17 @@ from agentfuse import (
 
 
 @guard("planner", fallback_model="gpt-4o-mini")
-def call_llm(prompt: str, *, model: str = "gpt-4o") -> dict:
+def call_llm(prompt: str, *, model: str = "gpt-4o") -> dict[str, Any]:
     # Return any OpenAI/Anthropic response object or dict with a "usage" key.
-    ...
+    return {
+        "text": f"Summary for: {prompt}",
+        "usage": {"prompt_tokens": 800, "completion_tokens": 200},
+    }
 
 
 @guard_tool()
-def search_docs(query: str) -> str: ...
+def search_docs(query: str) -> str:
+    return f"Found docs for {query}"
 
 
 breaker = Breaker(
@@ -78,8 +89,24 @@ app.add_middleware(AgentFuseMiddleware, breaker_factory=breaker_for_request)
 ### LangGraph Callback Handler
 
 ```python
+from typing import TypedDict
+
+from langchain_core.messages import AIMessage
+from langgraph.graph import END, START, StateGraph
+
 from agentfuse import Breaker
 from agentfuse.adapters.langgraph import AgentFuseCallbackHandler
+
+
+class State(TypedDict):
+    messages: list[object]
+
+
+builder = StateGraph(State)
+builder.add_node("agent", lambda state: {"messages": [AIMessage(content="ok")]})
+builder.add_edge(START, "agent")
+builder.add_edge("agent", END)
+graph = builder.compile()
 
 breaker = Breaker(max_cost_usd=2.0)
 handler = AgentFuseCallbackHandler(breaker)
@@ -104,13 +131,35 @@ result = graph.invoke(
 | **Half-open probe succeeds** | Probe call finishes without tripping | Transitions back to `CLOSED` and resets `LoopDetector` |
 | **Half-open probe fails** | Probe call trips any guard | Reopens to `OPEN`, restarts cooldown, invokes `on_trip`, raises `CircuitOpen` |
 
-## Example
+## Example (Simulated Run)
 
-Run the offline runaway-agent demo comparing an unguarded agent against an `agentfuse`-guarded one:
+Run the offline simulation comparing an unguarded looping agent (halted by a synthetic \$10.00 spend counter) against the same simulated loop protected by `agentfuse`:
 
 ```bash
 uv run python examples/runaway_agent.py
 ```
+
+Simulated output (synthetic token counts, no real API calls or real billing savings):
+
+```text
+=== Runaway Agent Comparison (Simulated Run — No Real API Calls) ===
+Unguarded (simulated) : stopped after 84 steps | simulated_cost=$10.0800 | reason=simulated spend cap ($10.00)
+Guarded   (simulated) : stopped after  4 steps | simulated_cost=$0.4800 | reason=loop detected: identical tool call repeated 4x
+Simulated cost avoided: $9.6000 (based on synthetic token counts)
+```
+
+## Limitations
+
+- **Post-call budget enforcement:** Token usage and cost are checked *after* each LLM call completes, so the call that crosses `max_cost_usd` or `max_node_tokens` finishes and is billed by your provider; subsequent calls are blocked.
+- **Price-table accuracy:** Computed USD spend depends on the configured `PriceTable`. Provider prices change over time, and unknown model names record `$0.00` while logging a one-time warning—pass your own `prices` table in production.
+- **Exact-match loop detection:** In v0.1, `LoopDetector` hashes canonicalized tool names and exact JSON arguments (`signature()`). Near-duplicate arguments (such as slightly rephrased search queries) are not treated as identical calls yet.
+
+## Roadmap
+
+- **Pre-call cost estimation:** Input-token counting and max-output reservation for a true pre-flight hard stop.
+- **Fuzzy loop detection:** Similarity-based detection for near-duplicate tool arguments.
+- **Distributed Redis state store:** Shared breaker budgets across multi-process and multi-worker deployments.
+- **OpenTelemetry export:** Native spans, metrics, and trip events for observability pipelines.
 
 ## Development
 

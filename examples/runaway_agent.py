@@ -106,15 +106,21 @@ def run_guarded() -> tuple[int, float, str]:
 
 
 def main() -> None:
-    """Execute unguarded vs. guarded runs and print a cost comparison."""
+    """Execute simulated unguarded vs. guarded runs and print a comparison."""
     u_steps, u_cost, u_reason = run_unguarded()
     g_steps, g_cost, g_reason = run_guarded()
-    saved = max(0.0, u_cost - g_cost)
+    diff = max(0.0, u_cost - g_cost)
 
-    print("=== Runaway Agent Comparison ===")
-    print(f"Unguarded : stopped after {u_steps:>2} steps | cost=${u_cost:.4f} | reason={u_reason}")
-    print(f"Guarded   : stopped after {g_steps:>2} steps | cost=${g_cost:.4f} | reason={g_reason}")
-    print(f"Saved     : ${saved:.4f}")
+    print("=== Runaway Agent Comparison (Simulated Run — No Real API Calls) ===")
+    print(
+        f"Unguarded (simulated) : stopped after {u_steps:>2} steps "
+        f"| simulated_cost=${u_cost:.4f} | reason={u_reason}"
+    )
+    print(
+        f"Guarded   (simulated) : stopped after {g_steps:>2} steps "
+        f"| simulated_cost=${g_cost:.4f} | reason={g_reason}"
+    )
+    print(f"Simulated cost avoided: ${diff:.4f} (based on synthetic token counts)")
 
 
 if __name__ == "__main__":
