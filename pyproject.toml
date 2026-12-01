@@ -22,6 +22,10 @@ dev = [
     "pytest-asyncio",
     "ruff",
     "mypy",
+    "fastapi>=0.110",
+    "starlette>=0.37",
+    "langchain-core>=0.3",
+    "langgraph>=0.2",
 ]
 
 [build-system]
