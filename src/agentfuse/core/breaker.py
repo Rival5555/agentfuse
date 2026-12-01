@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -44,7 +45,13 @@ class TripEvent:
 
 
 class Breaker:
-    """Per-run circuit breaker tracking spend, per-node tokens, and tool loops."""
+    """Per-run circuit breaker tracking spend, per-node tokens, and tool loops.
+
+    Thread-safe and asyncio-safe: all state transitions, counters, and loop
+    detector updates are guarded by an internal ``threading.RLock`` with short,
+    synchronous critical sections, and ``on_trip`` callbacks execute after the
+    lock is released.
+    """
 
     def __init__(
         self,
@@ -75,6 +82,7 @@ class Breaker:
         self._on_trip = on_trip
         self._clock = clock
         self._opened_at: float | None = None
+        self._lock = threading.RLock()
 
     def before_call(self) -> None:
         """Check whether a call is allowed to proceed.
@@ -82,14 +90,15 @@ class Breaker:
         Raises:
             CircuitOpen: If the breaker is open and the cooldown has not elapsed.
         """
-        if self.state is State.OPEN:
-            if (
-                self._opened_at is not None
-                and (self._clock() - self._opened_at) >= self._cooldown_s
-            ):
-                self.state = State.HALF_OPEN
-            else:
-                raise CircuitOpen("circuit breaker is open")
+        with self._lock:
+            if self.state is State.OPEN:
+                if (
+                    self._opened_at is not None
+                    and (self._clock() - self._opened_at) >= self._cooldown_s
+                ):
+                    self.state = State.HALF_OPEN
+                else:
+                    raise CircuitOpen("circuit breaker is open")
 
     def record_usage(self, usage: Usage) -> None:
         """Record model token usage and enforce per-node and cost budgets.
@@ -97,25 +106,37 @@ class Breaker:
         Raises:
             CircuitOpen: If the per-node token cap or cost cap is reached.
         """
-        self.cost_usd += cost_usd(usage, self._prices)
-        node_total = self.node_tokens.get(usage.node, 0) + usage.total_tokens
-        self.node_tokens[usage.node] = node_total
+        trip_reason: str | None = None
+        trip_event: TripEvent | None = None
 
-        if node_total > self._max_node_tokens:
-            self._trip(
-                f"node {usage.node!r} token cap exceeded ({node_total} > {self._max_node_tokens})"
-            )
+        with self._lock:
+            self.cost_usd += cost_usd(usage, self._prices)
+            node_total = self.node_tokens.get(usage.node, 0) + usage.total_tokens
+            self.node_tokens[usage.node] = node_total
 
-        if self.cost_usd >= self._max_cost_usd:
-            self._trip(f"cost cap exceeded (${self.cost_usd:.4f} >= ${self._max_cost_usd:.4f})")
+            if node_total > self._max_node_tokens:
+                trip_reason = (
+                    f"node {usage.node!r} token cap exceeded "
+                    f"({node_total} > {self._max_node_tokens})"
+                )
+            elif self.cost_usd >= self._max_cost_usd:
+                trip_reason = (
+                    f"cost cap exceeded (${self.cost_usd:.4f} >= ${self._max_cost_usd:.4f})"
+                )
 
-        if self.cost_usd >= self._max_cost_usd * self._soft_ratio:
-            self.degraded = True
+            if trip_reason is not None:
+                trip_event = self._transition_to_open_locked(trip_reason)
+            else:
+                if self.cost_usd >= self._max_cost_usd * self._soft_ratio:
+                    self.degraded = True
 
-        if self.state is State.HALF_OPEN:
-            self.state = State.CLOSED
-            self._opened_at = None
-            self.loops.reset()
+                if self.state is State.HALF_OPEN:
+                    self.state = State.CLOSED
+                    self._opened_at = None
+                    self.loops.reset()
+
+        if trip_reason is not None:
+            self._finish_trip(trip_reason, trip_event)
 
     def record_tool_call(self, tool: str, args: Any = None) -> None:
         """Record a tool invocation and trip if a repetitive loop is detected.
@@ -124,21 +145,33 @@ class Breaker:
             CircuitOpen: If the loop detector flags a repetitive pattern.
         """
         sig = signature(tool, args)
-        reason = self.loops.record(sig)
-        if reason is not None:
-            self._trip(f"loop detected: {reason}")
+        trip_reason: str | None = None
+        trip_event: TripEvent | None = None
 
-    def _trip(self, reason: str) -> NoReturn:
+        with self._lock:
+            reason = self.loops.record(sig)
+            if reason is not None:
+                trip_reason = f"loop detected: {reason}"
+                trip_event = self._transition_to_open_locked(trip_reason)
+
+        if trip_reason is not None:
+            self._finish_trip(trip_reason, trip_event)
+
+    def _transition_to_open_locked(self, reason: str) -> TripEvent | None:
+        if self.state is State.OPEN:
+            return None
         self.state = State.OPEN
         self._opened_at = self._clock()
-        event = TripEvent(
+        return TripEvent(
             run_id=self.run_id,
             reason=reason,
             cost_usd=self.cost_usd,
             node_tokens=dict(self.node_tokens),
             recent_calls=self.loops.recent(),
         )
-        if self._on_trip is not None:
+
+    def _finish_trip(self, reason: str, event: TripEvent | None) -> NoReturn:
+        if event is not None and self._on_trip is not None:
             try:
                 self._on_trip(event)
             except Exception:

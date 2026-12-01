@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 
 from agentfuse.core.breaker import Breaker, CircuitOpen, State, TripEvent
@@ -196,3 +198,148 @@ def test_two_breakers_are_isolated() -> None:
     assert b2.cost_usd == 0.0
     assert b2.node_tokens == {}
     b2.before_call()
+
+
+def test_concurrent_record_usage_accumulates_exact_totals() -> None:
+    num_threads = 50
+    barrier = threading.Barrier(num_threads)
+    breaker = Breaker(max_cost_usd=1_000.0, max_node_tokens=1_000_000, prices=UNIT_PRICES)
+    errors: list[BaseException] = []
+    errors_lock = threading.Lock()
+
+    def worker() -> None:
+        try:
+            barrier.wait(timeout=5.0)
+            breaker.before_call()
+            breaker.record_usage(
+                Usage(node="parallel_node", model="unit", input_tokens=1_000, output_tokens=0)
+            )
+        except BaseException as exc:  # noqa: BLE001
+            with errors_lock:
+                errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(num_threads)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5.0)
+        assert not t.is_alive()
+
+    assert errors == []
+    assert breaker.state is State.CLOSED
+    assert breaker.cost_usd == pytest.approx(50.0)
+    assert breaker.node_tokens == {"parallel_node": 50_000}
+
+
+def test_concurrent_trip_fires_on_trip_once_and_only_raises_circuit_open() -> None:
+    num_threads = 20
+    barrier = threading.Barrier(num_threads)
+    events: list[TripEvent] = []
+    events_lock = threading.Lock()
+
+    def on_trip(event: TripEvent) -> None:
+        with events_lock:
+            events.append(event)
+
+    breaker = Breaker(max_cost_usd=5.0, prices=UNIT_PRICES, on_trip=on_trip)
+    completed = 0
+    circuit_opens = 0
+    unexpected: list[BaseException] = []
+    results_lock = threading.Lock()
+
+    def worker() -> None:
+        nonlocal completed, circuit_opens
+        try:
+            barrier.wait(timeout=5.0)
+            breaker.before_call()
+            breaker.record_usage(
+                Usage(node="race", model="unit", input_tokens=1_000, output_tokens=0)
+            )
+            with results_lock:
+                completed += 1
+        except CircuitOpen:
+            with results_lock:
+                circuit_opens += 1
+        except BaseException as exc:  # noqa: BLE001
+            with results_lock:
+                unexpected.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(num_threads)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=5.0)
+        assert not t.is_alive()
+
+    assert unexpected == []
+    assert completed + circuit_opens == num_threads
+    assert circuit_opens >= 15
+    assert breaker.state is State.OPEN
+    assert len(events) == 1
+
+
+def test_reentrant_on_trip_inspecting_breaker_does_not_deadlock() -> None:
+    seen_states: list[State] = []
+    before_call_errors: list[CircuitOpen] = []
+    breaker_ref: list[Breaker] = []
+
+    def on_trip(_event: TripEvent) -> None:
+        b = breaker_ref[0]
+        seen_states.append(b.state)
+        try:
+            b.before_call()
+        except CircuitOpen as exc:
+            before_call_errors.append(exc)
+
+    breaker = Breaker(max_cost_usd=1.0, prices=UNIT_PRICES, on_trip=on_trip)
+    breaker_ref.append(breaker)
+
+    tripped: list[CircuitOpen] = []
+
+    def trigger() -> None:
+        try:
+            breaker.record_usage(
+                Usage(node="worker", model="unit", input_tokens=1_000, output_tokens=0)
+            )
+        except CircuitOpen as exc:
+            tripped.append(exc)
+
+    worker_thread = threading.Thread(target=trigger, daemon=True)
+    worker_thread.start()
+    worker_thread.join(timeout=2.0)
+
+    assert not worker_thread.is_alive(), "on_trip deadlocked calling back into breaker"
+    assert seen_states == [State.OPEN]
+    assert len(before_call_errors) == 1
+    assert len(tripped) == 1
+
+
+def test_already_open_does_not_refire_on_trip_but_half_open_probe_does() -> None:
+    clock = FakeClock(now=0.0)
+    events: list[TripEvent] = []
+    breaker = Breaker(
+        max_cost_usd=2.0,
+        cooldown_s=10.0,
+        prices=UNIT_PRICES,
+        on_trip=events.append,
+        clock=clock,
+    )
+
+    # First transition CLOSED -> OPEN fires on_trip (count = 1).
+    with pytest.raises(CircuitOpen):
+        breaker.record_usage(Usage(node="n", model="unit", input_tokens=2_000, output_tokens=0))
+    assert len(events) == 1
+
+    # Another trip condition hit while already OPEN raises CircuitOpen without re-firing on_trip.
+    with pytest.raises(CircuitOpen):
+        breaker.record_usage(Usage(node="n", model="unit", input_tokens=1_000, output_tokens=0))
+    assert len(events) == 1
+
+    # Cooldown elapses -> HALF_OPEN -> failed probe transitions HALF_OPEN -> OPEN and fires again.
+    clock.advance(10.0)
+    breaker.before_call()
+    assert breaker.state is State.HALF_OPEN
+    with pytest.raises(CircuitOpen):
+        breaker.record_usage(Usage(node="n", model="unit", input_tokens=100, output_tokens=0))
+    assert breaker.state is State.OPEN
+    assert len(events) == 2
