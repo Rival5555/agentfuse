@@ -37,7 +37,7 @@ class AgentFuseMiddleware:
         except ImportError as exc:  # pragma: no cover
             raise ImportError(
                 "AgentFuseMiddleware requires the 'fastapi' extra. "
-                "Install it with: pip install 'agentfuse[fastapi]'"
+                "Install it with: pip install 'llm-breaker[fastapi]'"
             ) from exc
 
         self.app = app

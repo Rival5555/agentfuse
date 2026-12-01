@@ -16,7 +16,7 @@ try:
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
         "AgentFuseCallbackHandler requires the 'langgraph' extra. "
-        "Install it with: pip install 'agentfuse[langgraph]'"
+        "Install it with: pip install 'llm-breaker[langgraph]'"
     ) from exc
 
 

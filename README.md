@@ -1,8 +1,8 @@
 # agentfuse
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Rival5555/agentfuse/ci.yml?branch=main&label=CI)](https://github.com/Rival5555/agentfuse/actions/workflows/ci.yml)
-[![PyPI version](https://img.shields.io/pypi/v/agentfuse)](https://pypi.org/project/agentfuse/)
-[![Python versions](https://img.shields.io/pypi/pyversions/agentfuse)](https://pypi.org/project/agentfuse/)
+[![PyPI version](https://img.shields.io/pypi/v/llm-breaker)](https://pypi.org/project/llm-breaker/)
+[![Python versions](https://img.shields.io/pypi/pyversions/llm-breaker)](https://pypi.org/project/llm-breaker/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 > A fuse for your agents. It trips when they loop or overspend, so you don't wake up to a surprise API bill.
@@ -13,11 +13,11 @@
 
 ```bash
 # Core library (only depends on httpx)
-uv add agentfuse
+uv add llm-breaker
 
 # Optional adapters
-uv add "agentfuse[fastapi]"
-uv add "agentfuse[langgraph]"
+uv add "llm-breaker[fastapi]"
+uv add "llm-breaker[langgraph]"
 ```
 
 ## Quickstart

@@ -1,9 +1,9 @@
 # Manual setup required before pushing your first release tag:
 #
 # 1. On https://pypi.org/manage/account/publishing/ (under "Add a new pending publisher",
-#    or under Project -> Publishing if "agentfuse" already exists on PyPI), register a
+#    or under Project -> Publishing if "llm-breaker" already exists on PyPI), register a
 #    GitHub Actions Trusted Publisher with:
-#      - PyPI Project Name: agentfuse
+#      - PyPI Project Name: llm-breaker
 #      - Owner:             Rival5555
 #      - Repository name:   agentfuse
 #      - Workflow name:     release.yml
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: ${{ 'pypi' }}
-      url: https://pypi.org/p/agentfuse
+      url: https://pypi.org/p/llm-breaker
     permissions:
       contents: read
       id-token: write

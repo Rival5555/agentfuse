@@ -1,5 +1,5 @@
 [project]
-name = "agentfuse"
+name = "llm-breaker"
 version = "0.1.0"
 description = "A circuit breaker and token budget guard for LLM agents."
 readme = "README.md"
