@@ -6,7 +6,7 @@ from llm_breaker.core.breaker import Breaker, CircuitOpen, State, TripEvent
 from llm_breaker.core.loops import LoopDetector
 from llm_breaker.core.pricing import PRICES, Usage, cost_usd
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "PRICES",
