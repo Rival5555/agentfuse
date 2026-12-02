@@ -9,9 +9,9 @@ from typing import Any
 
 import httpx
 
-from agentfuse.core.breaker import TripEvent
+from llm_breaker.core.breaker import TripEvent
 
-logger = logging.getLogger("agentfuse")
+logger = logging.getLogger("llm_breaker")
 
 
 def build_payload(event: TripEvent, *, slack: bool = False) -> dict[str, Any]:
@@ -26,7 +26,7 @@ def build_payload(event: TripEvent, *, slack: bool = False) -> dict[str, Any]:
             or "none"
         )
         text = (
-            f"AgentFuse circuit breaker tripped\n"
+            f"llm-breaker: circuit breaker tripped\n"
             f"- run_id: {event.run_id}\n"
             f"- reason: {event.reason}\n"
             f"- cost_usd: ${event.cost_usd:.4f}\n"
@@ -74,4 +74,4 @@ class WebhookAlert:
                     response = client.post(self.url, json=payload)
                     response.raise_for_status()
         except Exception:
-            logger.exception("Failed to send agentfuse webhook alert to %s", self.url)
+            logger.exception("llm-breaker: failed to send webhook alert to %s", self.url)

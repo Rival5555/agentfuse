@@ -7,15 +7,15 @@ from typing import Any
 
 import pytest
 
-from agentfuse.adapters.decorator import (
+from llm_breaker.adapters.decorator import (
     current_breaker,
     default_extractor,
     guard,
     guard_tool,
     use_breaker,
 )
-from agentfuse.core.breaker import Breaker, CircuitOpen, State
-from agentfuse.core.loops import LoopDetector
+from llm_breaker.core.breaker import Breaker, CircuitOpen, State
+from llm_breaker.core.loops import LoopDetector
 
 UNIT_PRICES = {
     "expensive": (1_000.0, 0.0),  # 1,000 input tokens = $1.00

@@ -1,6 +1,6 @@
-"""Framework adapters for agentfuse."""
+"""Framework adapters for llm-breaker."""
 
-from agentfuse.adapters.decorator import (
+from llm_breaker.adapters.decorator import (
     current_breaker,
     default_extractor,
     guard,

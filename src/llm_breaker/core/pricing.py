@@ -6,7 +6,7 @@ import logging
 from dataclasses import dataclass
 from typing import TypeAlias
 
-logger = logging.getLogger("agentfuse")
+logger = logging.getLogger("llm_breaker")
 
 #: Mapping of model name to (input_usd_per_1m_tokens, output_usd_per_1m_tokens).
 PriceTable: TypeAlias = dict[str, tuple[float, float]]
@@ -46,7 +46,10 @@ def cost_usd(usage: Usage, prices: PriceTable | None = None) -> float:
     if rates is None:
         if usage.model not in _WARNED_MODELS:
             _WARNED_MODELS.add(usage.model)
-            logger.warning("Unknown model %r in price table; treating cost as $0.00", usage.model)
+            logger.warning(
+                "llm-breaker: unknown model %r in price table; treating cost as $0.00",
+                usage.model,
+            )
         return 0.0
 
     input_rate, output_rate = rates

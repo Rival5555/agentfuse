@@ -14,8 +14,8 @@ import os
 import sys
 from typing import TypedDict
 
-from agentfuse import Breaker, Usage
-from agentfuse.adapters.langgraph import AgentFuseCallbackHandler
+from llm_breaker import Breaker, Usage
+from llm_breaker.adapters.langgraph import LLMBreakerCallbackHandler
 
 
 class _RecordingBreaker(Breaker):
@@ -86,7 +86,7 @@ def main() -> int:
     graph = builder.compile()
 
     breaker = _RecordingBreaker()
-    handler = AgentFuseCallbackHandler(breaker)
+    handler = LLMBreakerCallbackHandler(breaker)
 
     result = graph.invoke(
         {

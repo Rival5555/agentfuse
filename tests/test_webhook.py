@@ -8,8 +8,8 @@ from typing import Any
 
 import httpx
 
-from agentfuse.alerts.webhook import WebhookAlert, build_payload
-from agentfuse.core.breaker import TripEvent
+from llm_breaker.alerts.webhook import WebhookAlert, build_payload
+from llm_breaker.core.breaker import TripEvent
 
 
 def _sample_event() -> TripEvent:

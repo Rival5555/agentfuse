@@ -6,9 +6,9 @@ import threading
 
 import pytest
 
-from agentfuse.core.breaker import Breaker, CircuitOpen, State, TripEvent
-from agentfuse.core.loops import LoopDetector
-from agentfuse.core.pricing import Usage
+from llm_breaker.core.breaker import Breaker, CircuitOpen, State, TripEvent
+from llm_breaker.core.loops import LoopDetector
+from llm_breaker.core.pricing import Usage
 
 # 1,000 input tokens costs exactly $1.00.
 UNIT_PRICES = {"unit": (1_000.0, 0.0)}

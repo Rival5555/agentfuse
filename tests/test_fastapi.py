@@ -9,17 +9,17 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from agentfuse.adapters.decorator import current_breaker, guard, guard_tool
-from agentfuse.adapters.fastapi import AgentFuseMiddleware
-from agentfuse.core.breaker import Breaker
-from agentfuse.core.loops import LoopDetector
+from llm_breaker.adapters.decorator import current_breaker, guard, guard_tool
+from llm_breaker.adapters.fastapi import LLMBreakerMiddleware
+from llm_breaker.core.breaker import Breaker
+from llm_breaker.core.loops import LoopDetector
 
 UNIT_PRICES = {"unit": (1_000.0, 0.0)}
 
 
 def test_middleware_binds_and_resets_breaker_per_request() -> None:
     app = FastAPI()
-    app.add_middleware(AgentFuseMiddleware)
+    app.add_middleware(LLMBreakerMiddleware)
 
     @app.get("/run-id")
     async def get_run_id() -> dict[str, str]:
@@ -45,7 +45,7 @@ def test_middleware_returns_429_on_cost_cap_trip() -> None:
         return Breaker(max_cost_usd=budget, prices=UNIT_PRICES)
 
     app = FastAPI()
-    app.add_middleware(AgentFuseMiddleware, breaker_factory=make_breaker)
+    app.add_middleware(LLMBreakerMiddleware, breaker_factory=make_breaker)
 
     @guard("chat", default_model="unit")
     async def fake_llm(tokens: int) -> dict[str, Any]:
@@ -78,7 +78,7 @@ def test_middleware_returns_429_on_tool_loop_trip() -> None:
         return Breaker(loop_detector=LoopDetector(window=10, max_repeats=3))
 
     app = FastAPI()
-    app.add_middleware(AgentFuseMiddleware, breaker_factory=make_breaker)
+    app.add_middleware(LLMBreakerMiddleware, breaker_factory=make_breaker)
 
     @guard_tool("lookup")
     async def lookup(key: str) -> str:
@@ -106,7 +106,7 @@ async def test_middleware_passes_through_non_http_scope() -> None:
         nonlocal called
         called = True
 
-    middleware = AgentFuseMiddleware(dummy_app)
+    middleware = LLMBreakerMiddleware(dummy_app)
 
     async def noop_receive() -> dict[str, Any]:
         return {"type": "lifespan.startup"}

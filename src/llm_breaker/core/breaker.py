@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, NoReturn
 
-from agentfuse.core.loops import LoopDetector, signature
-from agentfuse.core.pricing import PRICES, PriceTable, Usage, cost_usd
+from llm_breaker.core.loops import LoopDetector, signature
+from llm_breaker.core.pricing import PRICES, PriceTable, Usage, cost_usd
 
-logger = logging.getLogger("agentfuse")
+logger = logging.getLogger("llm_breaker")
 
 
 class State(str, Enum):
@@ -180,5 +180,5 @@ class Breaker:
             try:
                 self._on_trip(event)
             except Exception:
-                logger.exception("on_trip callback raised an exception")
+                logger.exception("llm-breaker: on_trip callback raised an exception")
         raise CircuitOpen(reason)

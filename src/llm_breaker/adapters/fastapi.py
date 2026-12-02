@@ -6,8 +6,8 @@ from collections.abc import Callable
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from agentfuse.adapters.decorator import use_breaker
-from agentfuse.core.breaker import Breaker, CircuitOpen
+from llm_breaker.adapters.decorator import use_breaker
+from llm_breaker.core.breaker import Breaker, CircuitOpen
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -18,7 +18,7 @@ def _default_breaker_factory(_request: Request) -> Breaker:
     return Breaker()
 
 
-class AgentFuseMiddleware:
+class LLMBreakerMiddleware:
     """Pure ASGI middleware that binds an isolated ``Breaker`` to each HTTP request.
 
     Catches ``CircuitOpen`` raised during request handling and responds with
@@ -36,7 +36,7 @@ class AgentFuseMiddleware:
             import_module("starlette.responses")
         except ImportError as exc:  # pragma: no cover
             raise ImportError(
-                "AgentFuseMiddleware requires the 'fastapi' extra. "
+                "LLMBreakerMiddleware requires the 'fastapi' extra. "
                 "Install it with: pip install 'llm-breaker[fastapi]'"
             ) from exc
 

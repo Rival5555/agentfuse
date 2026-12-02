@@ -1,4 +1,4 @@
-"""LangGraph / LangChain callback handler adapter for agentfuse."""
+"""LangGraph / LangChain callback handler adapter for llm-breaker."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
-from agentfuse.core.breaker import Breaker
-from agentfuse.core.pricing import PriceTable, Usage
+from llm_breaker.core.breaker import Breaker
+from llm_breaker.core.pricing import PriceTable, Usage
 
 try:
     from langchain_core.callbacks import BaseCallbackHandler
@@ -15,7 +15,7 @@ try:
     from langchain_core.outputs import ChatGeneration, LLMResult
 except ImportError as exc:  # pragma: no cover
     raise ImportError(
-        "AgentFuseCallbackHandler requires the 'langgraph' extra. "
+        "LLMBreakerCallbackHandler requires the 'langgraph' extra. "
         "Install it with: pip install 'llm-breaker[langgraph]'"
     ) from exc
 
@@ -112,7 +112,7 @@ def _extract_llm_result_usage(response: LLMResult) -> tuple[int, int, str | None
     return total_in, total_out, model
 
 
-class AgentFuseCallbackHandler(BaseCallbackHandler):
+class LLMBreakerCallbackHandler(BaseCallbackHandler):
     """LangChain/LangGraph callback handler enforcing a ``Breaker`` per run.
 
     Sets ``raise_error = True`` so ``CircuitOpen`` propagates out of LangChain's

@@ -14,9 +14,9 @@ from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
-from agentfuse.adapters.langgraph import AgentFuseCallbackHandler
-from agentfuse.core.breaker import Breaker, CircuitOpen, State
-from agentfuse.core.loops import LoopDetector
+from llm_breaker.adapters.langgraph import LLMBreakerCallbackHandler
+from llm_breaker.core.breaker import Breaker, CircuitOpen, State
+from llm_breaker.core.loops import LoopDetector
 
 UNIT_PRICES = {"unit": (1_000.0, 0.0)}
 
@@ -32,7 +32,7 @@ class FakeLoopingChatModel(BaseChatModel):
 
     @property
     def _llm_type(self) -> str:
-        return "fake-agentfuse-chat"
+        return "fake-llm-breaker-chat"
 
     def _generate(
         self,
@@ -108,13 +108,13 @@ def _build_graph(model: BaseChatModel) -> Any:
 
 
 def test_handler_raises_error_flag_is_enabled() -> None:
-    handler = AgentFuseCallbackHandler(Breaker())
+    handler = LLMBreakerCallbackHandler(Breaker())
     assert handler.raise_error is True
 
 
 def test_handler_reads_usage_metadata_and_falls_back_to_llm_output() -> None:
     breaker = Breaker(max_cost_usd=100.0, prices=UNIT_PRICES)
-    handler = AgentFuseCallbackHandler(breaker)
+    handler = LLMBreakerCallbackHandler(breaker)
 
     # 1. usage_metadata path
     run1 = uuid4()
@@ -165,7 +165,7 @@ def test_stategraph_trips_on_looping_tool() -> None:
         prices=UNIT_PRICES,
         loop_detector=LoopDetector(window=10, max_repeats=3),
     )
-    handler = AgentFuseCallbackHandler(breaker)
+    handler = LLMBreakerCallbackHandler(breaker)
 
     with pytest.raises(CircuitOpen, match="loop detected"):
         app.invoke(
@@ -187,7 +187,7 @@ def test_stategraph_trips_on_cost_cap() -> None:
         prices=UNIT_PRICES,
         loop_detector=LoopDetector(window=20, max_repeats=10),
     )
-    handler = AgentFuseCallbackHandler(breaker)
+    handler = LLMBreakerCallbackHandler(breaker)
 
     with pytest.raises(CircuitOpen, match="cost cap"):
         app.invoke(
@@ -204,7 +204,7 @@ def test_stategraph_completes_normally_under_budget() -> None:
     model = FakeLoopingChatModel(input_tokens=250, output_tokens=50, tool_calls_before_stop=1)
     app = _build_graph(model)
     breaker = Breaker(max_cost_usd=10.0, prices=UNIT_PRICES)
-    handler = AgentFuseCallbackHandler(breaker)
+    handler = LLMBreakerCallbackHandler(breaker)
 
     result = app.invoke(
         {"messages": [HumanMessage(content="hello")]},
@@ -220,7 +220,7 @@ def test_stategraph_completes_normally_under_budget() -> None:
 
 def test_dated_response_model_prefers_priced_configured_model() -> None:
     breaker = Breaker(max_cost_usd=5.0)
-    handler = AgentFuseCallbackHandler(breaker)
+    handler = LLMBreakerCallbackHandler(breaker)
     run_id = uuid4()
 
     handler.on_chat_model_start(

@@ -9,10 +9,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any, TypeAlias, TypeVar, cast
 
-from agentfuse.core.breaker import Breaker
-from agentfuse.core.pricing import Usage
+from llm_breaker.core.breaker import Breaker
+from llm_breaker.core.pricing import Usage
 
-current_breaker: ContextVar[Breaker] = ContextVar("agentfuse_current_breaker")
+current_breaker: ContextVar[Breaker] = ContextVar("llm_breaker_current_breaker")
 
 Extractor: TypeAlias = Callable[[Any], tuple[int, int]]
 _F = TypeVar("_F", bound=Callable[..., Any])

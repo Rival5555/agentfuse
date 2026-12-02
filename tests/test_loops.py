@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from agentfuse.core.loops import LoopDetector, signature
+from llm_breaker.core.loops import LoopDetector, signature
 
 
 def test_signature_is_stable_and_arg_order_independent() -> None:
-    sig1 = signature("search", {"query": "agentfuse", "limit": 10})
-    sig2 = signature("search", {"limit": 10, "query": "agentfuse"})
+    sig1 = signature("search", {"query": "llm-breaker", "limit": 10})
+    sig2 = signature("search", {"limit": 10, "query": "llm-breaker"})
     sig3 = signature("search", {"query": "other", "limit": 10})
 
     assert len(sig1) == 12

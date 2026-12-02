@@ -6,8 +6,8 @@ import logging
 
 import pytest
 
-from agentfuse.core import pricing
-from agentfuse.core.pricing import PRICES, Usage, cost_usd
+from llm_breaker.core import pricing
+from llm_breaker.core.pricing import PRICES, Usage, cost_usd
 
 TEST_PRICES = {
     "test-model": (1_000.0, 2_000.0),  # 1,000 input tokens = $1.00
@@ -40,7 +40,7 @@ def test_unknown_model_returns_zero_and_warns_once(
     pricing._WARNED_MODELS.discard(model_name)
 
     usage = Usage(node="agent", model=model_name, input_tokens=5_000, output_tokens=1_000)
-    with caplog.at_level(logging.WARNING, logger="agentfuse"):
+    with caplog.at_level(logging.WARNING, logger="llm_breaker"):
         first = cost_usd(usage, prices=TEST_PRICES)
         second = cost_usd(usage, prices=TEST_PRICES)
 

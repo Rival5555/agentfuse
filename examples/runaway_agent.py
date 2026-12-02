@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from agentfuse import (
+from llm_breaker import (
     PRICES,
     Breaker,
     CircuitOpen,
