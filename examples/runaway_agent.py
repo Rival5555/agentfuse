@@ -1,4 +1,4 @@
-"""Demo comparing an unguarded vs. agentfuse-guarded runaway agent loop.
+"""Demo comparing an unguarded vs. llm-breaker-guarded runaway agent loop.
 
 Run with:
     uv run python examples/runaway_agent.py
@@ -68,18 +68,18 @@ def run_unguarded() -> tuple[int, float, str]:
 
 @guard("agent", fallback_model="gpt-4o-mini", default_model="gpt-4o")
 def guarded_llm_call(prompt: str, *, model: str = "gpt-4o") -> dict[str, Any]:
-    """LLM call protected by agentfuse's @guard decorator."""
+    """LLM call protected by llm-breaker's @guard decorator."""
     return simulate_llm_call(prompt, model=model)
 
 
 @guard_tool("fetch_order_status")
 def guarded_fetch_order_status(order_id: str) -> str:
-    """Tool call protected by agentfuse's @guard_tool decorator."""
+    """Tool call protected by llm-breaker's @guard_tool decorator."""
     return broken_fetch_order_status(order_id)
 
 
 def run_guarded() -> tuple[int, float, str]:
-    """Run the exact same looping agent under an agentfuse Breaker."""
+    """Run the exact same looping agent under an llm-breaker Breaker."""
     trip_events: list[TripEvent] = []
     breaker = Breaker(
         max_cost_usd=2.00,

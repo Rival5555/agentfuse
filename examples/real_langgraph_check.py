@@ -1,4 +1,4 @@
-"""Manual end-to-end check of AgentFuseCallbackHandler with a real OpenAI model.
+"""Manual end-to-end check of LLMBreakerCallbackHandler with a real OpenAI model.
 
 Not part of the automated pytest suite. Exits cleanly with code 0 when
 ``OPENAI_API_KEY`` is unset.
@@ -103,7 +103,7 @@ def main() -> int:
     out_tokens = sum(u.output_tokens for u in breaker.usages)
     populated = bool(result["usage_metadata_present"])
 
-    print("=== AgentFuse Live LangGraph Check ===")
+    print("=== llm-breaker Live LangGraph Check ===")
     print(f"Model response          : {result['answer']!r}")
     print(f"Node(s) seen            : {', '.join(seen_nodes)}")
     print(f"Tokens recorded         : input={in_tokens}, output={out_tokens}")
@@ -114,8 +114,8 @@ def main() -> int:
     if not populated or (in_tokens + out_tokens) == 0:
         print(
             "\nWARNING: AIMessage.usage_metadata was NOT populated (or 0 tokens recorded)!\n"
-            "agentfuse relies on usage_metadata / llm_output['token_usage'] to track tokens\n"
-            "and USD spend. With this model/provider configuration, agentfuse WILL UNDER-COUNT\n"
+            "llm-breaker relies on usage_metadata / llm_output['token_usage'] to track tokens\n"
+            "and USD spend. With this model/provider configuration, llm-breaker WILL UNDER-COUNT\n"
             "budget usage."
         )
 

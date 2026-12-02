@@ -59,5 +59,7 @@ jobs:
       - name: Check distribution metadata with twine
         run: uvx twine check dist/*
 
-      - name: Verify py.typed is packaged in wheel
-        run: unzip -l dist/*.whl | grep "agentfuse/py.typed"
+      - name: Verify wheel contains llm_breaker/py.typed and no stray packages
+        run: |
+          unzip -l dist/*.whl | grep "llm_breaker/py.typed"
+          python -c "import glob, zipfile; names = zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); assert 'llm_breaker/py.typed' in names; unexpected = [n for n in names if not n.startswith(('llm_breaker/', 'llm_breaker-'))]; assert not unexpected, unexpected"

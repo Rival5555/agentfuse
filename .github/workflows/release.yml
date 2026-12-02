@@ -5,13 +5,13 @@
 #    GitHub Actions Trusted Publisher with:
 #      - PyPI Project Name: llm-breaker
 #      - Owner:             Rival5555
-#      - Repository name:   agentfuse
+#      - Repository name:   llm-breaker
 #      - Workflow name:     release.yml
 #      - Environment name:  pypi
 # 2. On GitHub, go to Repository -> Settings -> Environments and create the "pypi"
 #    environment (optionally adding required reviewers or tag protection rules).
-# 3. Bump version in pyproject.toml + src/agentfuse/__init__.py + CHANGELOG.md, commit,
-#    then push a matching tag (e.g., `git tag v0.1.0 && git push origin v0.1.0`).
+# 3. Bump version in pyproject.toml + src/llm_breaker/__init__.py + CHANGELOG.md, commit,
+#    then push a matching tag (e.g., `git tag v0.2.0 && git push origin v0.2.0`).
 
 name: Release to PyPI
 

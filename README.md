@@ -1,19 +1,20 @@
-# agentfuse
+# llm-breaker
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Rival5555/agentfuse/ci.yml?branch=main&label=CI)](https://github.com/Rival5555/agentfuse/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/Rival5555/llm-breaker/ci.yml?branch=main&label=CI)](https://github.com/Rival5555/llm-breaker/actions/workflows/ci.yml)
 [![PyPI version](https://img.shields.io/pypi/v/llm-breaker)](https://pypi.org/project/llm-breaker/)
 [![Python versions](https://img.shields.io/pypi/pyversions/llm-breaker)](https://pypi.org/project/llm-breaker/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> A fuse for your agents. It trips when they loop or overspend, so you don't wake up to a surprise API bill.
+> A circuit breaker for your LLM agents. It trips when they loop or overspend, so you don't wake up to a surprise API bill.
 
-`agentfuse` is a lightweight, thread-safe, framework-agnostic circuit breaker and token budget guard for LLM agents. It tracks per-run spend and per-node token usage, detects repetitive tool-call loops, downgrades to a cheaper fallback model on a soft threshold, and trips with an optional webhook alert on hard limits.
+`llm-breaker` is a lightweight, thread-safe, framework-agnostic circuit breaker and token budget guard for LLM agents. It tracks per-run spend and per-node token usage, detects repetitive tool-call loops, downgrades to a cheaper fallback model on a soft threshold, and trips with an optional webhook alert on hard limits.
 
 ## Installation
 
 ```bash
 # Core library (only depends on httpx)
 uv add llm-breaker
+# or: pip install llm-breaker
 
 # Optional adapters
 uv add "llm-breaker[fastapi]"
@@ -27,7 +28,7 @@ uv add "llm-breaker[langgraph]"
 ```python
 from typing import Any
 
-from agentfuse import (
+from llm_breaker import (
     Breaker,
     CircuitOpen,
     WebhookAlert,
@@ -72,8 +73,8 @@ with use_breaker(breaker):
 from fastapi import FastAPI
 from starlette.requests import Request
 
-from agentfuse import Breaker
-from agentfuse.adapters.fastapi import AgentFuseMiddleware
+from llm_breaker import Breaker
+from llm_breaker.adapters.fastapi import LLMBreakerMiddleware
 
 
 def breaker_for_request(request: Request) -> Breaker:
@@ -81,7 +82,7 @@ def breaker_for_request(request: Request) -> Breaker:
 
 
 app = FastAPI()
-app.add_middleware(AgentFuseMiddleware, breaker_factory=breaker_for_request)
+app.add_middleware(LLMBreakerMiddleware, breaker_factory=breaker_for_request)
 # Any CircuitOpen raised in a route returns HTTP 429:
 # {"error": "circuit_open", "reason": "..."}
 ```
@@ -94,8 +95,8 @@ from typing import TypedDict
 from langchain_core.messages import AIMessage
 from langgraph.graph import END, START, StateGraph
 
-from agentfuse import Breaker
-from agentfuse.adapters.langgraph import AgentFuseCallbackHandler
+from llm_breaker import Breaker
+from llm_breaker.adapters.langgraph import LLMBreakerCallbackHandler
 
 
 class State(TypedDict):
@@ -109,7 +110,7 @@ builder.add_edge("agent", END)
 graph = builder.compile()
 
 breaker = Breaker(max_cost_usd=2.0)
-handler = AgentFuseCallbackHandler(breaker)
+handler = LLMBreakerCallbackHandler(breaker)
 
 result = graph.invoke(
     {"messages": [("user", "Investigate the outage")]},
@@ -133,7 +134,7 @@ result = graph.invoke(
 
 ## Example (Simulated Run)
 
-Run the offline simulation comparing an unguarded looping agent (halted by a synthetic \$10.00 spend counter) against the same simulated loop protected by `agentfuse`:
+Run the offline simulation comparing an unguarded looping agent (halted by a synthetic \$10.00 spend counter) against the same simulated loop protected by `llm-breaker`:
 
 ```bash
 uv run python examples/runaway_agent.py
@@ -152,7 +153,7 @@ Simulated cost avoided: $9.6000 (based on synthetic token counts)
 
 - **Post-call budget enforcement:** Token usage and cost are checked *after* each LLM call completes, so the call that crosses `max_cost_usd` or `max_node_tokens` finishes and is billed by your provider; subsequent calls are blocked.
 - **Price-table accuracy:** Computed USD spend depends on the configured `PriceTable`. Provider prices change over time, and unknown model names record `$0.00` while logging a one-time warning—pass your own `prices` table in production.
-- **Exact-match loop detection:** In v0.1, `LoopDetector` hashes canonicalized tool names and exact JSON arguments (`signature()`). Near-duplicate arguments (such as slightly rephrased search queries) are not treated as identical calls yet.
+- **Exact-match loop detection:** Currently, `LoopDetector` hashes canonicalized tool names and exact JSON arguments (`signature()`). Near-duplicate arguments (such as slightly rephrased search queries) are not treated as identical calls yet.
 
 ## Roadmap
 
@@ -165,7 +166,7 @@ Simulated cost avoided: $9.6000 (based on synthetic token counts)
 
 ```bash
 # Install dependencies (including dev tools and adapter extras)
-uv sync
+uv sync --all-extras
 
 # Run tests
 uv run pytest -q
